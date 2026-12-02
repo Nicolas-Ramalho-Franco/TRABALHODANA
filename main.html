@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Monitoramento Urbano CAP — Gêmeo Digital & Alerta Mobile</title>
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #1e293b;
+      --border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg-dark); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; touch-action: manipulation; }
+    header { background: var(--bg-panel); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+    .badge { background: rgba(6, 182, 212, 0.15); color: var(--cyan); border: 1px solid var(--cyan); padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .workspace { display: grid; grid-template-columns: 325px 1fr 300px; gap: 14px; padding: 14px; flex: 1; }
+    .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 11px; }
+    .panel h2 { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .sensor-card { background: var(--bg-card); border-radius: 8px; padding: 10px 12px; border-left: 4px solid var(--cyan); }
+    .sensor-card.rain { border-left-color: #38bdf8; }
+    .sensor-card.river { border-left-color: var(--green); }
+    .sensor-title { font-size: 0.74rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+    .sensor-val { font-size: 1.25rem; font-weight: 800; margin-top: 3px; }
+    .control-box { background: var(--bg-card); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .slider-row { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
+    .slider-row div { display: flex; justify-content: space-between; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button { padding: 9px 8px; border: none; border-radius: 7px; font-weight: 700; font-size: 0.76rem; cursor: pointer; touch-action: manipulation; user-select: none; }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--cyan); color: #070b14; }
+    .btn-secondary { background: #334155; color: #f8fafc; border: 1px solid #475569; }
+    .btn-reset { background: #1e293b; color: #94a3b8; border: 1px solid #475569; width: 100%; }
+    .admin-log { background: #060a12; border: 1px solid #1e293b; border-radius: 8px; padding: 9px; flex: 1; min-height: 135px; max-height: 190px; overflow-y: auto; font-family: Consolas, monospace; font-size: 0.72rem; display: flex; flex-direction: column; gap: 6px; }
+    .admin-entry { border-left: 3px solid var(--cyan); padding-left: 7px; line-height: 1.35; color: #cbd5e1; }
+    .admin-entry.filter { border-left-color: #a855f7; color: #e9d5ff; }
+    .admin-entry.warn { border-left-color: var(--yellow); color: #fde68a; }
+    .admin-entry.crit { border-left-color: var(--red); color: #fecaca; }
+    .city-container { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; }
+    .city-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .status-tag { padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid var(--green); }
+    .status-tag.warn { background: rgba(245, 158, 11, 0.15); color: var(--yellow); border-color: var(--yellow); }
+    .status-tag.crit { background: rgba(239, 68, 68, 0.2); color: var(--red); border-color: var(--red); }
+    canvas { width: 100%; height: 100%; min-height: 490px; border-radius: 10px; background: #090e1a; display: block; }
+    .phone-frame { background: #020617; border: 3px solid #334155; border-radius: 28px; padding: 12px; display: flex; flex-direction: column; height: 100%; }
+    .phone-notch { width: 90px; height: 14px; background: #1e293b; border-radius: 10px; margin: 0 auto 10px auto; }
+    .phone-header { background: #065f46; padding: 10px; border-radius: 10px 10px 0 0; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .phone-chat { background: #0b141a; flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; border-radius: 0 0 14px 14px; }
+    .msg-bubble { background: #1f2c33; padding: 9px 11px; border-radius: 10px; font-size: 0.78rem; line-height: 1.4; border-left: 3px solid var(--green); }
+    .msg-bubble.warn { border-left-color: var(--yellow); }
+    .msg-bubble.crit { border-left-color: var(--red); background: #2d161b; }
+    .msg-time { display: block; text-align: right; font-size: 0.65rem; color: #8696a0; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🏙️ Monitoramento Urbano CAP — Sensores de Poste, Canal & Alerta Mobile</h1>
+    <span class="badge">VISÃO URBANA 2.5D • FILTRO DE ANOMALIAS ATIVO</span>
+  </header>
+
+  <div class="workspace">
+    <aside class="panel">
+      <h2>Telemetria dos Sensores (Admin)</h2>
+      <div class="sensor-card rain">
+        <div class="sensor-title"><span>🌧️ Pluviômetro (Poste CAP-01)</span><span id="rainStatus">Seco</span></div>
+        <div class="sensor-val" id="rainVal">0 mm/h</div>
+      </div>
+      <div class="sensor-card river" id="riverCard">
+        <div class="sensor-title"><span>📡 Ultrassônico (Parede Canal)</span><span id="etaText">Estável</span></div>
+        <div class="sensor-val" id="riverVal">0.70 m</div>
+      </div>
+      <h2>Simulador de Cenários</h2>
+      <div class="control-box">
+        <div class="slider-row">
+          <div><span>Intensidade da Chuva:</span><strong id="rainSliderLabel">0 mm/h</strong></div>
+          <input type="range" id="rainSlider" min="0" max="120" step="5" value="0" />
+        </div>
+        <div class="slider-row">
+          <div><span>Cota Real do Canal:</span><strong id="riverSliderLabel">0.70 m</strong></div>
+          <input type="range" id="riverSlider" min="0.4" max="3.6" step="0.1" value="0.7" />
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn-primary" onclick="simularTempestadeCAP()">⛈ Tempestade CAP</button>
+          <button type="button" class="btn-secondary" onclick="testarRuido()">🍾 Ruído (Objeto)</button>
+        </div>
+        <button type="button" class="btn-reset" onclick="resetarTudo()">↺ Normalizar Região</button>
+      </div>
+      <h2>Console Técnico (Apenas Defesa Civil)</h2>
+      <div class="admin-log" id="adminLog"></div>
+    </aside>
+
+    <main class="city-container">
+      <div class="city-topbar">
+        <div>
+          <strong>Setor CAP — Av. Marginal & Rio Canalizado</strong>
+          <div style="font-size: 0.76rem; color: var(--text-muted);">Sensores físicos: Pluviômetro no Poste (esq.) e Ultrassônico na Parede do Rio (centro)</div>
+        </div>
+        <div class="status-tag" id="cityStatus">● TRÂNSITO E RIO NORMAIS</div>
+      </div>
+      <canvas id="cityCanvas" width="820" height="520"></canvas>
+    </main>
+
+    <aside class="panel">
+      <h2>Celular do Morador (WhatsApp / SMS)</h2>
+      <div class="phone-frame">
+        <div class="phone-notch"></div>
+        <div class="phone-header">
+          <span>🛡️</span>
+          <div>
+            <div>Defesa Civil & Alerta CAP</div>
+            <div style="font-size: 0.68rem; font-weight: 400; opacity: 0.85;">alertas públicos verificados</div>
+          </div>
+        </div>
+        <div class="phone-chat" id="phoneChat"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('cityCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let rainIntensity = 0;
+    let riverLevel = 0.7;
+    let readings = [0.7, 0.7, 0.7];
+    let filteredRiver = 0.7;
+    let lastRiver = 0.7;
+    let currentState = 'NORMAL';
+    let wavePhase = 0;
+    let stormTimer = null;
+    let noiseLock = false;
+
+    let floatingObject = { active: false, x: 310, detected: false };
+
+    const raindrops = Array.from({ length: 140 }, () => ({
+      x: Math.random() * 820,
+      y: Math.random() * 520,
+      speed: 6 + Math.random() * 6,
+      len: 10 + Math.random() * 10
+    }));
+
+    const rainSlider = document.getElementById('rainSlider');
+    const riverSlider = document.getElementById('riverSlider');
+    const phoneChat = document.getElementById('phoneChat');
+    const adminLog = document.getElementById('adminLog');
+
+    function logAdmin(text, type = '') {
+      const time = new Date().toLocaleTimeString('pt-BR');
+      const div = document.createElement('div');
+      div.className = 'admin-entry ' + type;
+      div.innerHTML = '<strong>[' + time + ']</strong> ' + text;
+      adminLog.prepend(div);
+    }
+
+    function pushPhoneAlert(title, body, level = 'normal') {
+      const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const msg = document.createElement('div');
+      msg.className = 'msg-bubble ' + level;
+      msg.innerHTML = '<strong>' + title + '</strong><br>' + body + '<span class="msg-time">' + time + ' ✓✓</span>';
+      phoneChat.prepend(msg);
+    }
+
+    rainSlider.addEventListener('input', function(e) {
+      rainIntensity = parseInt(e.target.value, 10);
+      updateSystem();
+    });
+
+    riverSlider.addEventListener('input', function(e) {
+      riverLevel = parseFloat(e.target.value);
+      readings.shift();
+      readings.push(riverLevel);
+      filteredRiver = readings.reduce((a, b) => a + b, 0) / readings.length;
+      updateSystem();
+    });
+
+    function updateSystem() {
+      document.getElementById('rainSliderLabel').textContent = rainIntensity + ' mm/h';
+      document.getElementById('rainVal').textContent = rainIntensity + ' mm/h';
+      document.getElementById('rainStatus').textContent = rainIntensity === 0 ? 'Seco' : rainIntensity < 50 ? 'Chuva Moderada' : 'Temporal Forte';
+
+      document.getElementById('riverSliderLabel').textContent = riverLevel.toFixed(2) + ' m';
+      document.getElementById('riverVal').textContent = filteredRiver.toFixed(2) + ' m';
+
+      const rate = (filteredRiver - lastRiver) * 100 * 5;
+      lastRiver = filteredRiver;
+
+      const etaText = document.getElementById('etaText');
+      if (filteredRiver >= 2.4) {
+        etaText.textContent = 'TRANSBORDOU!';
+        etaText.style.color = '#ef4444';
+      } else if (rate > 2) {
+        const mins = Math.max(1, Math.round(((2.4 - filteredRiver) * 100) / rate));
+        etaText.textContent = 'Transborda em ~' + mins + 'm';
+        etaText.style.color = '#f59e0b';
+      } else {
+        etaText.textContent = 'Estável';
+        etaText.style.color = '#10b981';
+      }
+
+      const cityStatus = document.getElementById('cityStatus');
+      const riverCard = document.getElementById('riverCard');
+      let nextState = 'NORMAL';
+
+      if (filteredRiver >= 2.4) {
+        nextState = 'CRITICO';
+        cityStatus.className = 'status-tag crit';
+        cityStatus.textContent = '🚨 ALAGAMENTO NO CAP — VIAS BLOQUEADAS';
+        riverCard.style.borderLeftColor = '#ef4444';
+      } else if (filteredRiver >= 1.7 || rainIntensity >= 60) {
+        nextState = 'ATENCAO';
+        cityStatus.className = 'status-tag warn';
+        cityStatus.textContent = '⚠️ ATENÇÃO — CHUVA FORTE E RIO SUBINDO';
+        riverCard.style.borderLeftColor = '#f59e0b';
+      } else {
+        nextState = 'NORMAL';
+        cityStatus.className = 'status-tag';
+        cityStatus.textContent = '● TRÂNSITO E RIO NORMAIS';
+        riverCard.style.borderLeftColor = '#10b981';
+      }
+
+      if (nextState !== currentState) {
+        currentState = nextState;
+        if (nextState === 'ATENCAO') {
+          logAdmin('Estado de ATENÇÃO confirmado (Nível: ' + filteredRiver.toFixed(2) + 'm | Chuva: ' + rainIntensity + 'mm/h). Notificando moradores.', 'warn');
+          pushPhoneAlert('⚠️ ALERTA AMARELO — REGIÃO DO CAP', 'Pluviômetro: ' + rainIntensity + 'mm/h | Rio: ' + filteredRiver.toFixed(2) + 'm. Evite estacionar próximo às barreiras do rio.', 'warn');
+        } else if (nextState === 'CRITICO') {
+          logAdmin('EMERGÊNCIA CONFIRMADA (' + filteredRiver.toFixed(2) + 'm). Rio superou a barreira de contenção!', 'crit');
+          pushPhoneAlert('🚨 EMERGÊNCIA — ALAGAMENTO CONFIRMADO', 'O rio transbordou sobre as barreiras (' + filteredRiver.toFixed(2) + 'm) na Av. Marginal do CAP! Siga para o Abrigo Escola Municipal.', 'crit');
+        } else {
+          logAdmin('Cota do rio estabilizada em ' + filteredRiver.toFixed(2) + 'm.', '');
+          pushPhoneAlert('✅ NÍVEL NORMALIZADO — CAP', 'Rio estabilizado em ' + filteredRiver.toFixed(2) + 'm dentro da calha. Vias liberadas.', 'normal');
+        }
+      }
+    }
+
+    function drawRiverBarrier(yTop, height) {
+      // Mureta de concreto base
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, yTop, 820, height);
+
+      // Faixa de segurança zebrada (amarelo e preto) no topo da barreira
+      const stripeW = 24;
+      for (let x = 0; x < 820; x += stripeW) {
+        ctx.fillStyle = (Math.floor(x / stripeW) % 2 === 0) ? '#eab308' : '#0f172a';
+        ctx.fillRect(x, yTop, stripeW, 5);
+      }
+
+      // Pilares de proteção ao longo da margem do rio
+      ctx.fillStyle = '#94a3b8';
+      for (let px = 20; px < 820; px += 75) {
+        ctx.fillRect(px, yTop - 7, 6, 7);
+      }
+      // Corrimão / guarda-corpo metálico superior ligando os pilares
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, yTop - 7, 820, 2.5);
+    }
+
+    function drawCity() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      wavePhase += 0.05;
+
+      // 1. Céu
+      ctx.fillStyle = rainIntensity > 40 ? '#090d16' : '#0f172a';
+      ctx.fillRect(0, 0, 820, 170);
+
+      // 2. Solo urbano
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 170, 820, 350);
+
+      // 3. Quarteirão Superior
+      drawBuilding(40, 85, 110, 95, '#334155', 'MERCADO CAP');
+      drawBuilding(170, 65, 120, 115, '#273549', 'ESCOLA / ABRIGO');
+      drawBuilding(530, 80, 115, 100, '#334155', 'TERMINAL CAP');
+      drawBuilding(665, 60, 115, 120, '#273549', 'RESIDENCIAL');
+
+      // 4. Avenida Marginal
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 185, 820, 72);
+
+      ctx.strokeStyle = '#eab308';
+      ctx.setLineDash([18, 14]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 221);
+      ctx.lineTo(820, 221);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      [130, 310, 610].forEach(function(bx) {
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(bx, 246, 26, 7);
+      });
+
+      // 5. RIO CANALIZADO + BARREIRA NORTE (SUPERIOR)
+      // Parede de concreto interna do rio
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 266, 820, 37);
+
+      // Linhas de juntas de concreto na parede do rio
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+      for (let wx = 40; wx < 820; wx += 80) {
+        ctx.beginPath();
+        ctx.moveTo(wx, 266);
+        ctx.lineTo(wx, 303);
+        ctx.stroke();
+      }
+
+      // Régua hidrométrica pintada na parede do rio
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(435, 269, 12, 31);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(435, 269, 12, 10);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(435, 279, 12, 10);
+
+      // Leito profundo do rio
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(0, 303, 820, 95);
+
+      // Rótulo discreto no leito do rio
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.font = 'bold 12px Segoe UI';
+      ctx.fillText('CALHA DO RIO — ÁREA DELIMITADA POR BARREIRAS DE CONTENÇÃO', 210, 388);
+
+      // Água corrente dentro do rio
+      const waterRisePx = Math.min(92, (riverLevel / 2.4) * 75);
+      const waterTopY = 395 - waterRisePx;
+
+      let waterColor = 'rgba(6, 182, 212, 0.75)';
+      if (filteredRiver >= 2.4) waterColor = 'rgba(239, 68, 68, 0.8)';
+      else if (filteredRiver >= 1.7) waterColor = 'rgba(245, 158, 11, 0.78)';
+
+      ctx.fillStyle = waterColor;
+      ctx.beginPath();
+      ctx.moveTo(0, 398);
+      for (let x = 0; x <= 820; x += 15) {
+        ctx.lineTo(x, waterTopY + Math.sin(x * 0.03 + wavePhase) * 2.5);
+      }
+      ctx.lineTo(820, 398);
+      ctx.closePath();
+      ctx.fill();
+
+      // Linhas de correnteza na superfície da água
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1.5;
+      for (let cx = 0; cx < 820; cx += 110) {
+        const flowX = (cx + wavePhase * 28) % 820;
+        const flowY = waterTopY + 14;
+        if (flowY < 392) {
+          ctx.beginPath();
+          ctx.moveTo(flowX, flowY);
+          ctx.lineTo(flowX + 28, flowY);
+          ctx.stroke();
+        }
+      }
+
+      // Desenha a Barreira Norte na borda superior do rio
+      drawRiverBarrier(258, 10);
+
+      // Animação da garrafa PET flutuando no rio
+      const riverSensorX = 465;
+      const sensorBeamX = riverSensorX + 12;
+      let beamTargetY = waterTopY;
+
+      if (floatingObject.active) {
+        floatingObject.x += 2.6;
+        const bottleY = waterTopY + Math.sin(floatingObject.x * 0.05 + wavePhase) * 2 - 4;
+        drawPetBottle(floatingObject.x, bottleY);
+
+        if (floatingObject.x >= 455 && floatingObject.x <= 498) {
+          beamTargetY = bottleY - 3;
+          drawSensorBadge(sensorBeamX - 110, bottleY - 34, '⚠️ ANOMALIA DETECTADA: NÃO É O RIO (IGNORADO)', '#a855f7');
+
+          if (!floatingObject.detected) {
+            floatingObject.detected = true;
+            const atual = riverLevel;
+            readings.shift();
+            readings.push(3.35);
+            filteredRiver = readings.reduce((a, b) => a + b, 0) / readings.length;
+            updateSystem();
+            logAdmin('Leitura bruta: 3.35m (variação súbita). Descartada: assinatura incompatível com elevação real do rio. Nenhum alerta enviado aos moradores.', 'filter');
+
+            setTimeout(function() {
+              readings.shift();
+              readings.push(atual);
+              filteredRiver = readings.reduce((a, b) => a + b, 0) / readings.length;
+              updateSystem();
+            }, 600);
+          }
+        }
+
+        if (floatingObject.x > 640) {
+          floatingObject.active = false;
+          noiseLock = false;
+        }
+      }
+
+      // Transbordamento por cima das barreiras (quando >= 2.4m)
+      if (filteredRiver >= 2.4) {
+        const floodAlpha = Math.min(0.68, 0.35 + (filteredRiver - 2.4) * 0.3);
+        ctx.fillStyle = 'rgba(239, 68, 68, ' + floodAlpha + ')';
+        ctx.fillRect(0, 185, 820, 73);
+        ctx.fillRect(0, 408, 820, 112);
+      }
+
+      // 6. BARREIRA SUL NA BORDA INFERIOR DO RIO + CASAS
+      drawRiverBarrier(398, 12);
+
+      drawBuilding(60, 422, 130, 83, '#334155', 'CASA 01');
+      drawBuilding(230, 422, 130, 83, '#334155', 'CASA 02');
+      drawBuilding(540, 422, 140, 83, '#334155', 'COMÉRCIO LOCAL');
+
+      // 7. POSTE DE RUA ACESO + SENSOR DE CHUVA (PLUVIÔMETRO)
+      const poleX = 245;
+      const poleBaseY = 252;
+      const lampX = poleX - 24;
+      const lampY = poleBaseY - 93;
+
+      const lightGlow = ctx.createRadialGradient(lampX, lampY, 4, lampX, lampY + 45, 95);
+      lightGlow.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+      lightGlow.addColorStop(0.35, 'rgba(253, 224, 71, 0.25)');
+      lightGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = lightGlow;
+      ctx.beginPath();
+      ctx.moveTo(lampX - 6, lampY);
+      ctx.lineTo(lampX + 6, lampY);
+      ctx.lineTo(lampX + 75, poleBaseY + 5);
+      ctx.lineTo(lampX - 75, poleBaseY + 5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(poleX, poleBaseY - 95, 6, 95);
+      ctx.fillRect(lampX, poleBaseY - 97, 30, 5);
+
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(lampX - 4, poleBaseY - 98, 14, 5);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(lampX + 3, lampY, 6, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const bulbHalo = ctx.createRadialGradient(lampX + 3, lampY, 1, lampX + 3, lampY, 18);
+      bulbHalo.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      bulbHalo.addColorStop(0.5, 'rgba(253, 224, 71, 0.55)');
+      bulbHalo.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = bulbHalo;
+      ctx.beginPath();
+      ctx.arc(lampX + 3, lampY, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(poleX - 8, poleBaseY - 65, 22, 16);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(poleX + 14, poleBaseY - 68);
+      ctx.lineTo(poleX + 26, poleBaseY - 68);
+      ctx.lineTo(poleX + 22, poleBaseY - 58);
+      ctx.lineTo(poleX + 18, poleBaseY - 58);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = rainIntensity > 50 ? '#ef4444' : rainIntensity > 0 ? '#f59e0b' : '#10b981';
+      ctx.beginPath();
+      ctx.arc(poleX + 3, poleBaseY - 57, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawSensorBadge(poleX - 65, poleBaseY - 122, '🌧️ SENSOR CHUVA (POSTE): ' + rainIntensity + 'mm/h', '#38bdf8');
+
+      // 8. Sensor Ultrassônico na Parede do Rio
+      const riverSensorY = 272;
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(riverSensorX, riverSensorY, 24, 14);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(riverSensorX + 7, riverSensorY + 7, 3, 0, Math.PI * 2);
+      ctx.arc(riverSensorX + 17, riverSensorY + 7, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = floatingObject.active && floatingObject.x >= 455 && floatingObject.x <= 498 ? '#c084fc' : '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sensorBeamX, riverSensorY + 14);
+      ctx.lineTo(sensorBeamX, beamTargetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawSensorBadge(riverSensorX + 32, riverSensorY - 4, '📡 SENSOR RIO (PAREDE): ' + filteredRiver.toFixed(2) + 'm', '#22d3ee');
+
+      // 9. Chuva
+      if (rainIntensity > 0) {
+        const activeDrops = Math.floor((rainIntensity / 120) * raindrops.length);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        for (let i = 0; i < activeDrops; i++) {
+          const d = raindrops[i];
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - 3, d.y + d.len);
+          d.y += d.speed + (rainIntensity / 25);
+          d.x -= 1.2;
+          if (d.y > 520) { d.y = 0; d.x = Math.random() * 820; }
+        }
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(drawCity);
+    }
+
+    function drawPetBottle(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.12);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-14, -5, 22, 10);
+      ctx.strokeRect(-14, -5, 22, 10);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(-5, -5, 7, 10);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(8, -3, 4, 6);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(12, -3.5, 3, 7);
+      ctx.restore();
+    }
+
+    function drawBuilding(x, y, w, h, color, label) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = '#fde047';
+      for (let wx = x + 14; wx < x + w - 20; wx += 26) {
+        for (let wy = y + 16; wy < y + h - 25; wy += 24) {
+          ctx.fillRect(wx, wy, 12, 12);
+        }
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x + 8, y + h - 20, w - 16, 15);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 9px Segoe UI';
+      ctx.fillText(label, x + 12, y + h - 9);
+    }
+
+    function drawSensorBadge(x, y, text, borderColor) {
+      ctx.font = 'bold 10px Segoe UI';
+      const width = ctx.measureText(text).width + 14;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.fillRect(x, y, width, 20);
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x, y, width, 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(text, x + 7, y + 14);
+    }
+
+    function testarRuido() {
+      if (noiseLock) return;
+      noiseLock = true;
+      floatingObject.active = true;
+      floatingObject.x = 310;
+      floatingObject.detected = false;
+      logAdmin('Simulando passagem de detrito flutuante na calha do rio...', '');
+    }
+
+    function simularTempestadeCAP() {
+      if (stormTimer) clearInterval(stormTimer);
+      rainIntensity = 30;
+      riverLevel = 0.8;
+      readings = [0.8, 0.8, 0.8];
+      filteredRiver = 0.8;
+      logAdmin('Simulação de tempestade iniciada no setor CAP.', '');
+
+      stormTimer = setInterval(function() {
+        rainIntensity = Math.min(115, rainIntensity + 15);
+        riverLevel = Math.min(3.2, riverLevel + 0.32);
+        rainSlider.value = rainIntensity;
+        riverSlider.value = riverLevel.toFixed(1);
+
+        readings.shift();
+        readings.push(riverLevel);
+        filteredRiver = readings.reduce((a, b) => a + b, 0) / readings.length;
+        updateSystem();
+
+        if (riverLevel >= 3.2) clearInterval(stormTimer);
+      }, 1000);
+    }
+
+    function resetarTudo() {
+      if (stormTimer) clearInterval(stormTimer);
+      floatingObject.active = false;
+      noiseLock = false;
+      rainIntensity = 0;
+      riverLevel = 0.7;
+      readings = [0.7, 0.7, 0.7];
+      filteredRiver = 0.7;
+      rainSlider.value = 0;
+      riverSlider.value = 0.7;
+      updateSystem();
+      logAdmin('Parâmetros normalizados pelo operador.', '');
+    }
+
+    logAdmin('Painel administrativo iniciado. Filtro de anomalias ativo.', '');
+    pushPhoneAlert('📡 SISTEMA ATIVO — SETOR CAP', 'Monitoramento conectado aos sensores do poste e da parede do rio.', 'normal');
+    updateSystem();
+    drawCity();
+  </script>
+</body>
+</html>
